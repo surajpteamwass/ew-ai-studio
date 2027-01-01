@@ -4,8 +4,9 @@ import { request } from 'node:http';
 import { mkdtemp, writeFile, chmod } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createHelper, imageType } from '../helper/codex-helper.js';
-import { createStudioModel } from '../tools/studio/models.js';
+import { createHelper, imageType, panelOrigins } from '../helper/codex-helper.js';
+import vm from 'node:vm';
+import { createStudioModel, bridgeFetch, HELPER_URL } from '../tools/studio/models.js';
 
 const ORIGIN = 'https://main--site--org.aem.page';
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
@@ -75,4 +76,47 @@ test('an API key sign-in is refused, and the website route remains', async (t) =
 test('only real images are passed back', () => {
   assert.equal(imageType(Buffer.from('secret file contents')), '');
   assert.equal(imageType(Buffer.from(PNG, 'base64')), 'image/png');
+});
+
+test('the Workspace preview address of the site is allowed too', () => {
+  assert.deepEqual(panelOrigins(['https://main--site--org.aem.page/tools/x']), ['https://main--site--org.aem.page', 'https://main--site--org.preview.da.live']);
+});
+
+test('the bridge window is served locally and may call the helper with the code', async (t) => {
+  const { url } = await start(t);
+  const page = await (await fetch(`${url}/bridge`)).text();
+  assert.match(page, /window\.opener/);
+  assert.ok(page.includes(ORIGIN));
+  const status = (headers) => fetch(`${url}/status`, { headers }).then((r) => r.status);
+  assert.equal(await status({ 'sec-fetch-site': 'same-origin', authorization: 'Bearer secret' }), 200);
+  assert.equal(await status({ authorization: 'Bearer secret' }), 403);
+  assert.equal(await status({ 'sec-fetch-site': 'same-origin', authorization: 'Bearer wrong' }), 401);
+});
+
+// Runs the panel's sender and the served bridge script against each other, with stand-in windows.
+test('panel and bridge window pass a request to the helper and back', async (t) => {
+  const { url } = await start(t);
+  const html = await (await fetch(`${url}/bridge`)).text();
+  const script = html.slice(html.indexOf('<script>') + 8, html.indexOf('</script>'));
+  const panelListeners = [];
+  let toBridge;
+  const panel = { addEventListener: (_, fn) => panelListeners.push(fn) };
+  const opener = {
+    postMessage: (data) => setImmediate(() => panelListeners.forEach((fn) => fn({ data, origin: HELPER_URL, source: popup }))),
+  };
+  const popup = { closed: false, postMessage: (data) => toBridge({ data, origin: ORIGIN, source: opener }) };
+  panel.open = () => {
+    vm.runInNewContext(script, {
+      window: { opener },
+      addEventListener: (_, fn) => { toBridge = fn; },
+      fetch: (path, init) => fetch(url + path, { ...init, headers: { ...init.headers, 'sec-fetch-site': 'same-origin', ...(init.body && { origin: url }) } }),
+    });
+    return popup;
+  };
+  const resp = await bridgeFetch(`${HELPER_URL}/status`, { headers: { Authorization: 'Bearer secret' } }, panel);
+  assert.deepEqual([resp.status, await resp.json()], [200, { ready: true }]);
+  const made = await bridgeFetch(`${HELPER_URL}/generate`, {
+    headers: { Authorization: 'Bearer secret' }, body: JSON.stringify({ prompt: 'a cup' }),
+  }, panel);
+  assert.deepEqual(await made.json(), { mime: 'image/png', data: PNG });
 });

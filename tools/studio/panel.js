@@ -705,7 +705,7 @@ export function mountPanel(root, {
 
   function connectView() {
     const input = el('input', {
-      id: 'is-key', key: 'key', className: 'nx-input', type: 'password', autocomplete: 'off', placeholder: 'Paste the pairing code', required: true,
+      id: 'is-key', key: 'key', className: 'nx-input', type: 'password', autocomplete: 'off', placeholder: 'Paste the pairing code', required: true, value: storage.key() ?? '',
     });
     return el('section', { className: 'is-card is-connect' },
       el('h2', {}, 'Connect the ChatGPT helper'),

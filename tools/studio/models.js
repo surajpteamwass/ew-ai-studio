@@ -18,8 +18,52 @@ export class ModelError extends Error {
   }
 }
 
+let bridge = null; // the helper's window, shared by every call
+let ready = null;
+let sent = 0;
+const waiting = new Map();
+
+/** Opens the helper's window. Must start from a click, or the browser blocks it. */
+function openBridge(win) {
+  if (bridge && !bridge.closed) return ready;
+  bridge = win.open(`${HELPER_URL}/bridge`, 'image-studio-helper', 'popup,width=420,height=180');
+  if (!bridge) return Promise.reject(new ModelError('network', 'The browser blocked the helper window. Open the ⋯ menu and connect the helper again.'));
+  ready = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      bridge?.close();
+      bridge = null;
+      reject(new ModelError('network', 'Can\'t reach the ChatGPT helper. Start it on this computer with this panel\'s address, then connect again.'));
+    }, 8000);
+    win.addEventListener('message', (e) => {
+      if (e.origin !== HELPER_URL || e.source !== bridge) return;
+      if (e.data?.ready) {
+        clearTimeout(timer);
+        resolve();
+        return;
+      }
+      waiting.get(e.data?.id)?.(e.data);
+    });
+  });
+  return ready;
+}
+
+/** Looks like fetch to the rest of this file, but goes through the helper's window. */
+export async function bridgeFetch(url, { headers = {}, body, signal } = {}, win = window) {
+  await openBridge(win);
+  sent += 1;
+  const id = sent;
+  const reply = await new Promise((resolve, reject) => {
+    waiting.set(id, resolve);
+    signal?.addEventListener('abort', () => reject(signal.reason));
+    bridge.postMessage({
+      id, path: url.slice(HELPER_URL.length), code: headers.Authorization?.replace('Bearer ', ''), body,
+    }, HELPER_URL);
+  }).finally(() => waiting.delete(id));
+  return { ok: reply.status < 400, status: reply.status, json: async () => reply.data };
+}
+
 /** `code` is the pairing code the helper printed; without it only the website route is offered. */
-export function createStudioModel({ code = '', fetch = (...a) => window.fetch(...a) } = {}) {
+export function createStudioModel({ code = '', fetch = bridgeFetch } = {}) {
   let connected = false;
 
   async function call(path, body) {
@@ -32,9 +76,10 @@ export function createStudioModel({ code = '', fetch = (...a) => window.fetch(..
         signal: AbortSignal.timeout(body ? TIMEOUT_MS : 30000),
       });
     } catch (e) {
+      if (e instanceof ModelError) throw e;
       throw new ModelError('network', e.name === 'TimeoutError'
         ? 'The ChatGPT helper took too long.'
-        : 'Can\'t reach the ChatGPT helper. Start it on this computer, and allow local network access if the browser asks.');
+        : 'Can\'t reach the ChatGPT helper. Start it on this computer, then connect again.');
     }
     const data = await resp.json().catch(() => null);
     if (!resp.ok) throw new ModelError('failed', data?.error || `The helper answered ${resp.status}.`);

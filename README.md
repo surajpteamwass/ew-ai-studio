@@ -55,9 +55,12 @@ Each author who wants one-click images does this on their own computer. It needs
 
 3. In the panel, open the **⋯** menu, choose **Connect the ChatGPT helper**, and paste the pairing code.
 
+A small window opens at `127.0.0.1`. Keep it open while you make images. Experience Workspace does not let a
+panel call your computer directly, so the panel talks to the helper through that window.
+
 ## Security of the helper
 
-- It listens only on your computer and answers only the panel address you started it with, and only with the pairing code.
+- It listens only on your computer, takes requests only from the panel address you started it with (and the same site on `preview.da.live`, where Workspace loads it), and only with the pairing code.
 - Page text goes into the prompt, and Codex is an agent that can run commands. The helper runs it in Codex's sandbox,
   without your Codex settings, and passes back only real image files or 150 characters of alt text.
   The sandbox can still read files on your computer, so read the prompt before you generate from a page you do not trust.
@@ -65,7 +68,7 @@ Each author who wants one-click images does this on their own computer. It needs
 ## Not verified yet
 
 - The helper with the real Codex CLI. It is tested against a stand-in. Making images from `codex exec` is not documented by OpenAI.
-- Whether Experience Workspace lets the panel reach the helper. Browsers restrict pages from calling your computer.
+- The helper window inside Experience Workspace.
 - Whether OpenAI's terms allow an app to drive Codex with your ChatGPT sign-in. Check them before you roll this out.
 - Saving and placing images on a real site.
 

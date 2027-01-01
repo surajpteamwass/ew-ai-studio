@@ -5,6 +5,9 @@
  * 127.0.0.1, and needs no API key.
  *
  *   node helper/codex-helper.js https://main--{repo}--{org}.aem.page
+ *
+ * Experience Workspace does not let a panel call your computer directly, so the panel
+ * opens a small window served from here (/bridge) and passes its requests through it.
  */
 import http from 'node:http';
 import { spawn } from 'node:child_process';
@@ -34,6 +37,45 @@ export function imageType(bytes) {
   if (bytes.subarray(0, 3).toString('hex') === 'ffd8ff') return 'image/jpeg';
   if (bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP') return 'image/webp';
   return '';
+}
+
+/** Workspace loads a panel from preview.da.live, not from the address in the site config. */
+export function panelOrigins(addresses) {
+  return [...new Set(addresses.flatMap((address) => {
+    const { origin } = new URL(address);
+    return [origin, origin.replace(/\.aem\.(page|live)$/, '.preview.da.live')];
+  }))];
+}
+
+/** The window between the panel and this helper. It only talks to the window that opened it. */
+function bridgePage(origins) {
+  return `<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Image Studio helper</title>
+<body style="font:14px system-ui,sans-serif;padding:16px">
+<p>Keep this window open while you make images.</p>
+<script>
+const ORIGINS = ${JSON.stringify(origins).replace(/</g, '\\u003c')};
+const PATHS = ['/status', '/generate', '/describe'];
+addEventListener('message', async (e) => {
+  if (e.source !== window.opener || !ORIGINS.includes(e.origin)) return;
+  const { id, path, code, body } = e.data || {};
+  if (!PATHS.includes(path)) return;
+  let status = 502;
+  let data = null;
+  try {
+    const resp = await fetch(path, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + code, 'content-type': 'application/json' },
+      body,
+    });
+    status = resp.status;
+    data = await resp.json();
+  } catch { /* the panel reports the status */ }
+  e.source.postMessage({ id, status, data }, e.origin);
+});
+if (window.opener) ORIGINS.forEach((origin) => window.opener.postMessage({ ready: true }, origin));
+</script>`;
 }
 
 /** Runs codex. API keys are removed so it can only use the ChatGPT sign-in, never a billed key. */
@@ -157,6 +199,8 @@ export function createHelper({
 
   return http.createServer(async (req, res) => {
     const { origin = '', host = '' } = req.headers;
+    // The bridge window calls from this same address; browsers mark that and pages can't fake it.
+    const own = origin === `http://${host}` || (!origin && req.headers['sec-fetch-site'] === 'same-origin');
     const cors = origins.includes(origin) ? {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
@@ -171,7 +215,12 @@ export function createHelper({
     try {
       // The Host check stops another website reaching the helper through its own domain name.
       const local = [`127.0.0.1:${req.socket.localPort ?? port}`, `localhost:${req.socket.localPort ?? port}`];
-      if (!cors || !local.includes(host)) throw new Refused(403, 'Not allowed');
+      if (!local.includes(host)) throw new Refused(403, 'Not allowed');
+      if (req.method === 'GET' && req.url === '/bridge') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end(bridgePage(origins));
+      }
+      if (!cors && !own) throw new Refused(403, 'Not allowed');
       if (req.method === 'OPTIONS') return reply(204);
       if (!authorized(req.headers.authorization)) throw new Refused(401, 'Wrong pairing code');
       if (req.method === 'GET' && req.url === '/status') return reply(200, await status());
@@ -201,11 +250,12 @@ async function pairingCode() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const origins = process.argv.slice(2).map((a) => a.replace(/\/$/, ''));
-  if (!origins.length) {
+  const addresses = process.argv.slice(2);
+  if (!addresses.length || !addresses.every((a) => URL.canParse(a) && !/[{}]/.test(a))) {
     console.error('Usage: node helper/codex-helper.js https://main--{repo}--{org}.aem.page');
     process.exit(1);
   }
+  const origins = panelOrigins(addresses);
   const code = await pairingCode();
   createHelper({ origins, code }).listen(PORT, '127.0.0.1', () => {
     console.log(`Image Studio helper is running for ${origins.join(', ')}`);
