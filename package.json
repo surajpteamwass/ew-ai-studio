@@ -1,6 +1,23 @@
 {
   "name": "ew-ai-studio",
-  "private": true,
+  "version": "1.0.0",
+  "description": "Image Studio panel, no API key needed, for Adobe Experience Workspace",
   "type": "module",
-  "scripts": { "test": "node --test" }
+  "private": true,
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "lint": "npm run lint:js && npm run lint:css",
+    "lint:js": "eslint --ext .js,.mjs tools/ test/ helper/",
+    "lint:css": "stylelint \"tools/**/*.css\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@adobe/eslint-config-helix": "^2.0.9",
+    "eslint": "^8.57.1",
+    "stylelint": "^16.26.1",
+    "stylelint-config-standard": "^38.0.0"
+  }
 }

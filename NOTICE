@@ -1,0 +1,6 @@
+This app is based on Image Studio for Experience Workspace
+https://github.com/AEMXSC/ew-image-studio (commit e0f969e), Apache License 2.0.
+
+Changes: the Gemini API key adapter was removed. Images are made on the author's
+own ChatGPT plan through a local helper, or on the ChatGPT or Gemini website and
+brought back into the panel. The documentation was rewritten.
