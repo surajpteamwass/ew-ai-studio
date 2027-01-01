@@ -1,0 +1,14 @@
+name = "ew-ai-studio"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Exact origins the app is served from, comma separated.
+ALLOWED_ORIGINS = "https://main--SITE--ORG.aem.live"
+# Only Adobe accounts with these email domains may use the keys.
+ALLOWED_EMAIL_DOMAINS = "example.com"
+
+# Keys are secrets, never vars:
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put OPENAI_API_KEY
+#   npx wrangler secret put GEMINI_API_KEY

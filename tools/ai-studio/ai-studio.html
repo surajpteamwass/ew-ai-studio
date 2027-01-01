@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AI Studio</title>
+    <link rel="stylesheet" href="./ai-studio.css">
+    <script type="module">
+      import DA_SDK from 'https://da.live/nx/utils/sdk.js';
+      import { start } from './ai-studio.js';
+      import { API_URL } from './config.js';
+
+      const { context, token } = await DA_SDK;
+      start(document.querySelector('main'), { context, token, api: API_URL });
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>AI Studio</h1>
+      <form class="row" data-load-form>
+        <input data-path placeholder="drafts/my-page" aria-label="Page path" required>
+        <button data-load>Load page</button>
+      </form>
+      <form data-ask-form>
+        <textarea data-instruction rows="3" placeholder="What should change?" aria-label="Instruction" required></textarea>
+        <div class="row">
+          <select data-model aria-label="Model"></select>
+          <button data-generate>Generate</button>
+          <button type="button" data-discard>Discard</button>
+          <button type="button" data-save>Save and preview</button>
+        </div>
+      </form>
+      <p data-status role="status">Starting…</p>
+      <div class="panes">
+        <section><h2>Current</h2><iframe data-before sandbox title="Current page"></iframe></section>
+        <section><h2>Proposed</h2><iframe data-after sandbox title="Proposed page"></iframe></section>
+      </div>
+    </main>
+  </body>
+</html>

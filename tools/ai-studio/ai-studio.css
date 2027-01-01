@@ -1,0 +1,12 @@
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; padding: 16px; color: #222; }
+h1 { font-size: 20px; margin: 0 0 12px; }
+h2 { font-size: 13px; margin: 0 0 4px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+input, textarea, select, button { font: inherit; padding: 8px 10px; border: 1px solid #bbb; border-radius: 6px; }
+input { flex: 1; min-width: 200px; }
+textarea { width: 100%; box-sizing: border-box; }
+button { background: #1473e6; border-color: #1473e6; color: #fff; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+.error { color: #b00020; }
+.panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+iframe { width: 100%; height: 60vh; border: 1px solid #ccc; border-radius: 6px; background: #fff; }

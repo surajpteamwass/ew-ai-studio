@@ -1,0 +1,6 @@
+{
+  "name": "ew-ai-studio",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}
